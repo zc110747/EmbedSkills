@@ -49,14 +49,20 @@ agent_created: true
 3. **有出处** —— 引脚、寄存器、时钟、型号都核对过，未核对显式标注。
 4. **只写反直觉的部分** —— 常识不必写。
 
-## 当前规模（2026-11-26）
+## 当前规模（2026-12-07）
 
-**39 skills / 136 references / 4616 行 SKILL.md / 16811 行参考资料 / 11 个脚本**
+**39 skills / 136 references / 4662 行 SKILL.md / 16871 行参考资料 / 11 个脚本**
 （9 个随 skill + 仓根 `sync_skills.sh`、`lint_skills.py`）。
 
 - 39 条 description 全部 **≤120 字符**，常驻 **3,184 字符 / 6.7 KB**（最长 117、平均 82）。
   结构约定：**「机制 + 症状」双段式**，不再写「适用于…等请求」的同义堆砌。
   `lint_skills.py`：>120 只 WARN，>150 才 error。
+- **2026-12-07 深化 8 篇（39 不变）**：mcu-logging（等级同宏 / `\r\n` 必须自带 / 环满整条丢弃 /
+  环容量按突发 / 日志口独立）、stm32-build-and-scaffold（GCC 绿 ≠ ARMCLANG 绿 /
+  `__ARM_use_no_argv` 真定义 / uvprojx 脚本坑）、mcu-debug-forensics（烧录后的外设死锁＝断电恢复）、
+  windows-shell-traps（**修正** `< /dev/null` 无效 / `*.BAT` 连坐 / `.gitattributes` 行尾）、
+  model-truth-and-sim（仿真平台三类失真）、verification（清单三处数字机检）、android（`/sdcard` EACCES）。
+  跨篇重复句仅 2 条 ⇒ **文本层已无可删**；唯一的结构级精简候选是 replica 5 篇合并（已评估、未执行）。
 - **2026-11-26 新增 `replica-runtime-takeover`（38 → 39）**：原版规则零复制地做新渲染层
   —— 闭包内函数只能「全局唯一改名 + 同名 shim」拦、输入消息桥与定点坐标换算、
   协程等待临时注入、状态单一真值与切换幂等、可逆还原（逐字节）判据。
