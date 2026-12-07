@@ -2,7 +2,7 @@
 
 > 一位嵌入式固件工程师与 AI Agent 协作沉淀下来的 **Skill 库** —— 把「踩过的坑」写成 Agent 能直接调用的判据与配方。
 >
-> 当前 **39 个 Skill / 136 篇 references / 39 篇 SKILL.md（约 4616 行）/ 16811 行参考资料 / 11 个脚本**，全部 `agent_created: true`。
+> 当前 **39 个 Skill / 136 篇 references / 39 篇 SKILL.md（约 4662 行）/ 16871 行参考资料 / 11 个脚本**，全部 `agent_created: true`。
 >
 > ✅ 与本机 `~/.workbuddy/skills/` **已逐字节一致**（`bash sync_skills.sh --check` → `RESULT: IDENTICAL`）。
 > 提交前建议再跑一次 `python lint_skills.py`（结构一致性，见「怎么用 · 4」）。
@@ -488,6 +488,31 @@ python lint_skills.py            # 结构一致性校验（frontmatter / ≤150 
         - `web-static-site-pipeline` — md/html/wav 三向对应、同名同正文硬停点、词形误报
         - `visual-verification` — 视口尺寸只能在启动参数里定（CDP 覆写会打断输入节奏）
       - 39 条 description 合计 **3,184 字符 / 6.7 KB**（平均 82、最长 117，全部 ≤120）
+
+- [x] **2026-12-07** 从最近项目深化（**39 个 Skill 不变 / 136 篇 references 不变**）
+      - 本轮只做「加判据 + 修错判据」，不新增目录、不改名；跨篇重复句复核仍仅 2 条
+        （其中 1 条是 frontmatter），文本层已无冗余可删
+      - `mcu-logging` — 日志等级做进同一个宏（默认 INFO，迁移不改调用点）、**格式串必须自带
+        `\r\n`**（裸 TX 不补行尾）、**环满整条丢弃**（半行残留会与下一行粘成 `[[[`）、
+        环容量按单次最大突发定（1024 → 4096）、日志口必须独立于业务串口；
+        `references/uart-tx-path.md` 新增 2.5 节（整条原子写入 + PRIMASK 临界区只挡窄窗口竞争）
+      - `stm32-build-and-scaffold` — **「GCC 构建通过」不能证明 HAL 清单完整**（`--gc-sections`
+        把引用方整段摘掉，armlink 才会报 `L6218E`）、`__ARM_use_no_argv` 必须是真定义且不能挂
+        优化守卫；`references/keil-port.md` 新增六·F（脚本改 uvprojx 的 `re.sub` 反斜杠、
+        uvoptx 组内 `FileNumber` 只追加不重排）
+      - `mcu-debug-forensics` — **烧录后的外设死锁**（`reset run` 走 SYSRESETREQ 只复位内核，
+        外设控制器死锁被带进新启动；判据是"上次烧录后有没有断电"，恢复只能断电重上电）、
+        `program` 子参数没有 `run`、抓复位 banner 必须先开串口
+      - `windows-shell-traps` — 修正旧判据：Bash 里 `cmd //c x.bat < /dev/null` **照样挂住**，
+        要 `printf '\n' \| timeout -k 5 …`；`.gitignore *.BAT` 大小写不敏感吞掉构建脚本
+        （补进类案表）；新增 6.1 行尾（`.gitattributes` 逐类型钉死 + Python 文本模式改写
+        导致整文件 diff）
+      - `model-truth-and-sim` — 新增「交互式仿真平台三类『看得见却不成立』」（参数固定=删入口、
+        仿真时间与墙钟分离、切换/开始/重置三语义、定点截断的累积误差）；第三方库只留一份
+      - `verification-and-acceptance` — 工程清单三处数字机检、清单里写死的数量是第二真值源、
+        文档链接与表格列数要机检
+      - `android-apk-no-gradle` — `adb push /sdcard` 成功但应用读到 `EACCES`：分区存储 +
+        SELinux 域隔离，外置数据走 `run-as`/`assets`
 
 ### 进行中 / 计划
 

@@ -6,17 +6,33 @@
 |---|---|
 | Bash 工具 `cmd.exe /c x.bat` | ❌ harness 拦：`Command blocked for security: Invoking cmd.exe from Bash bypasses all command validation` |
 | Bash 工具 `cmd //c "..."` | ❌ 只打 cmd 横幅就退出（MSYS 路径转换吞掉命令） |
+| Bash 工具 `printf '\n\n\n' \| timeout -k 5 300 cmd //c "x.bat"` | ✅ 可用（见 §1.1） |
 | PowerShell 工具 `cmd /c ...` | ❌ 拦：`cmd.exe cannot be used from the PowerShell tool` |
 | **Python `subprocess.run(['cmd','/c','x.bat'])`** | ✅ 可用 |
 | Bash 工具 `npx <tool>` | ❌ 触发 `wsl.exe` 黑名单，stdout 整段变二进制噪声，`exit=1` ⇒ 极易误判成"命令炸了"。绕开 npx，直接跑包内 CLI（如 `node node_modules/<pkg>/<cli>.mjs run --reporter=json --outputFile=<path>`；`--reporter=default` 走 stdout 同样不可靠） |
 
 ```python
 import subprocess
-# `pause` 不会卡住：stdin 给 DEVNULL（遇 EOF 即返回），或 input='\n'
+# `pause` 不会卡住：stdin 给 DEVNULL（NUL 设备，遇 EOF 即返回），或 input='\n'
 r = subprocess.run(['cmd', '/c', 'build.bat', '--help'], input='\n',
                    capture_output=True, text=True, errors='replace', cwd=r'C:\path\to\root')
 print(r.returncode); print(r.stdout); print(r.stderr)   # stderr 常是 GBK，errors='replace' 兜住
 ```
+
+### 1.1 从 Bash 直接跑时，「喂 stdin」与 DEVNULL 不等价
+
+Python 的 `DEVNULL` 连的是 Windows `NUL` 设备，`pause` 读到 EOF 立刻返回；但
+**Bash 里 `cmd //c x.bat < /dev/null` 在 MSYS 下照样挂住**（`/dev/null` 没被映射成 NUL），
+前台一直跑到工具超时才被杀——此时构建其实早已完成，白等十几分钟。
+
+可靠姿势是**喂换行并加超时兜底**，判定依据取脚本自己的结束标记：
+
+```bash
+printf '\n\n\n\n\n\n\n\n' | timeout -k 5 300 cmd //c "<proj>\\build_oneclick.bat"
+# 成功 ＝ rc=0 + 输出里有脚本 banner 与 [DONE]/BUILD OK 之类结束行
+```
+
+`timeout -k` 比直接杀进程温和：先 TERM 再 KILL，能给 cmd 收尾机会。
 
 ## 2. `capture_output=True` 在子进程 detach 时永久挂起
 

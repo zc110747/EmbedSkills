@@ -275,6 +275,15 @@ Keil 侧的特殊性在于：**`.` 文件全量入组会真的把代码链进去
 **验收红线**：HAL 入组 `.c` 数量应为**个位数~十几个**（按实际外设），不应是目录全量
 （H7 约 80+）；且 uvprojx 中 HAL 组文件数应等于 CMake 侧 HAL 源条数。
 
+⚠️⚠️ **「GCC 构建通过」不能当作 HAL 清单完整的证据**。`-ffunction-sections` +
+`-Wl,--gc-sections` 会把没人调用的 HAL 函数整段摘掉，它内部的跨模块引用
+（`HAL_UART_Transmit_DMA` → `HAL_DMA_Start_IT` / `HAL_DMA_Abort` / `HAL_DMA_GetError`）
+**从未进入未定义列表**；armlink 的 unused-section 消除力度不同，同一个源集会直接报
+`L6218E: Undefined symbol HAL_DMA_xxx (referred from stm32xxxx_hal_uart.o)`。
+
+判据：HAL 清单按**源码实际引用**反查，不按「GCC 绿了就算齐」。首次上 Keil 就当它会报缺，
+报一个补一个、两侧同步补（这次是 `hal_dma.c` + `hal_dma_ex.c`，16 → 18）。
+
 ### 六·B、第三方库里的 newlib 专有头（移植 ARMCLANG 的第二大障碍）
 
 现象：某个**第三方库头文件**（本项目是 `third_party/ssd1306/ssd1306.h`）里
@@ -407,6 +416,26 @@ fromelf --text -c Objects/app.axf | grep -c "SVC.*0xab"                    # 半
 
 半主机调用是 `SVC 0xAB`，TinyUSB 守卫是 `BKPT #0` —— **看汇编码上下文**，
 不要只数 `BKPT`。若确认是 DHCSR 守卫形态，记录为「已知无害」即可，不必除。
+
+**旁证：`__ARM_use_no_argv` 必须是真定义，不能只是声明。** 写成
+`__asm(".global __ARM_use_no_argv");` 只是给汇编器一条 `.global`，**没有实体**；
+Debug（无优化）下会报 `L6218E: Undefined symbol __ARM_use_no_argv (referred from mdk_target.o)`。
+正确写法是 `int __ARM_use_no_argv = 0;`（真定义，无条件编译）。另注意这类声明
+**不能被 `#if !defined(__OPTIMIZE__)` 守卫**：优化构建定义了 `__OPTIMIZE__`，
+声明整段被跳过，Release 恰好不报、Debug 必炸 —— 两种构建结论相反，极易误判为环境问题。
+
+### 六·F、用脚本批量改 uvprojx / uvoptx 的两个坑
+
+把旧工程当模板、用 `re.sub` 换文件集比手工编辑快，但：
+
+1. **替换串里带 Windows 反斜杠会被当转义序列**：`repl` 含 `..\Drivers` ⇒
+   `re.error: bad escape \D`。用 `lambda m: repl` 或 `re.escape` 包一层，不要把
+   普通字符串直接当 repl。
+2. **uvoptx 的组内 `<File>` 编号不要手工平移**。重排一次就可能把 18 个文件的组
+   写成 2 个。追加文件用「组内最大 `FileNumber` + 1」直接插在 `</Group>` 前，
+   已有编号一概不动。
+3. 改完先 `UV4 -r` 全量重建一次再谈验收：`-r` 是 rebuild，`-b` 是增量；
+   target 名以 uvprojx 里的为准（`debug` / `release` 大小写敏感，传错返回 3 且不写日志）。
 
 ## 七、用 Keil 的产物做 VSCode / Cortex-Debug 调试
 

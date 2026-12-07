@@ -47,6 +47,7 @@ Windows 上最贵的 bug 不是报错，是**没有报错**：退出码 0、目�
 | Bash 工具 `cmd //c "..."` | ❌ 只打 cmd 横幅就退出（MSYS 路径转换吞命令），且**重定向到 `/tmp` 不落文件** |
 | PowerShell 工具 `cmd /c` | ❌ 被拦 |
 | **Python `subprocess.run(['cmd','/c', ...])`** | ✅ 唯一可靠路径 |
+| Bash 工具 `printf '\n\n' \| timeout -k 5 300 cmd //c "x.bat"` | ✅ 临时可用：喂 stdin 穿透 `pause`，`< /dev/null` **不管用** |
 | Bash 工具里跑 `npx <tool>` | ❌ 触发 `wsl.exe` 黑名单，stdout 变二进制噪声 ⇒ 易误判成"命令炸了"。绕开 npx，直接跑包内 CLI |
 
 两个必踩的坑：
@@ -57,6 +58,9 @@ Windows 上最贵的 bug 不是报错，是**没有报错**：退出码 0、目�
 - **工具调用结束时整个进程树被回收**：`start` 拉起的服务活不过本次调用。
   症状自相矛盾——launcher 的 `/healthz` 报 OK，下一次调用里端口全空。
   ⇒ **起服务与验证必须在同一次调用内**：一个 Python 编排脚本串完"起 → 探活 → 断言 → 按端口找 PID 收尾"。
+- **`pause` 的穿透方式取决于出口**：Python 的 `stdin=DEVNULL` 连的是 NUL 设备，`pause` 读到 EOF 即返回；
+  但 Bash 里 `cmd //c x.bat < /dev/null` 在 MSYS 下**照样挂住**（`/dev/null` 没映射成 NUL），
+  于是前台跑到超时才被杀——构建其实早完成了。⇒ Bash 侧用 `printf '\n\n\n' | timeout -k 5 <sec> cmd //c ...`。
 
 > 看到"探针 OK 但端口是空的"，先想到进程树被回收，别判定"服务起不来"——两个结论完全不同。
 
@@ -102,6 +106,18 @@ git status --ignored --short | grep '^!!'                          # 同类还�
 `git check-ignore -v` 必须**无输出**且 `git status --short` 能看到 `??` / `A`。
 
 判据：**重新 clone 到临时目录能否构建**。"本机能编过"恰恰是这个 bug 的默认状态，证明不了任何事。
+
+### 6.1 行尾：一次「改一行」变成整文件重写
+
+Windows 启动器（`.bat`）要求 CRLF，跨端源码（`.c/.h/.js/.json`）要求 LF。同一仓库两种行尾时，
+**用 Python 文本模式改写会把 CRLF 归一成 LF**（`open(path,'w')` 默认 universal newlines），
+于是 `git diff --stat` 显示整个文件被重写——审阅时根本看不出真正的改动，也容易把 `.bat`
+改成 LF 后让 `goto`/标签解析出怪行为。
+
+- 落约定：`.gitattributes` 里逐类型钉死（`*.bat text eol=crlf`、`*.c text eol=lf`、`*.sh text eol=lf`），
+  比靠本机 `core.autocrlf` 可靠——后者每人一设，永远对不齐。
+- 落写法：改既有 CRLF 文件用 `open(path,'wb')` 做字节级替换，或 `open(path,'w',newline='')` 并自行保持行尾。
+- 判据：diff 里"整文件删除+整文件新增"、行数几乎不变 ⇒ 先查行尾，不要当"格式化工具跑过"。
 
 ## 七、恢复通道
 

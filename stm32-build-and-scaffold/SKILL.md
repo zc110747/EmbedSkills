@@ -35,6 +35,8 @@ agent_created: true
 
 **两个易漏的"另一份数据"**：① 第三方库**头文件**里的 newlib 专有宏（`_ansi.h` / `_BEGIN_STD_C`）**不是可排除项** —— 就地展开成 `extern "C"` 守卫，改完**必须回归 GCC 双构**（共用头最容易在另一条工具链上静默变味）；② 两条工具链各存一份 `Stack_Size`/`Heap_Size`（`.ld` 的 `_Min_*` 与 `arm/startup_*.s` 的 `AREA STACK/HEAP`），**且语义不同**——GCC 侧只是"守卫预留"（栈从 RAM 顶向下长，偏小永不报错），Keil 侧是"固定实体块"（越界即踩坏相邻静态数据）。⇒ **同一份源码 GCC 正常、Keil 进 `HardFault` 就是这条**，按 Keil 的硬上限给足余量，**别拿 GCC 的数当基准**。
 
+**无 `--gc-sections` 的第一重后果：按需 HAL 清单会「假齐」**。GCC 的 `-ffunction-sections + -Wl,--gc-sections` 把没人调用的 HAL 函数整段摘掉，其内部跨模块引用（`HAL_UART_Transmit_DMA` → `HAL_DMA_Start_IT`）**从不进入未定义列表**；armlink 消除力度不同，同一源集直接报 `L6218E: Undefined symbol HAL_DMA_xxx`。⇒ **首次上 Keil 就假设它会报缺**，按源码实际引用反查补两侧，别拿 GCC 的绿色当结论。
+
 **无 `--gc-sections` 的第二重后果：应用必须补上第三方库"声明由应用实现"的弱钩子**。TinyUSB 在 `CFG_TUSB_OS=OPT_OS_NONE` 下要求应用提供 `tusb_time_millis_api()`（被 `tusb.c` 的 `tusb_time_delay_ms_api` 引用）。GCC 因 `--gc-sections` 把引用方整段摘掉，符号从不出现在未定义列表里；Keil 直接报 `L6218E: Undefined symbol`。修法：在 `bsp/` 里真定义（裸机直接 `return HAL_GetTick();`）。同类模式见 `syscalls.c` 的排除（方向相反）。
 
 **armlink 分散加载的三条硬语法**（写 `.sct` 前先记）：
@@ -51,6 +53,8 @@ agent_created: true
 | HAL 入组 `.c` 个位数~十几个（H7 全量约 80+），与 CMake 源集一致 | 整包导入 HAL：编译链接变慢、Flash 虚高、无关模块报错 |
 | `grep -c "Drivers/CMSIS/Device" CMakeLists.txt` == 0 | 依赖官方 Device 树，startup 重复定义 |
 | uvprojx 内 `syscalls.c` 计数 0，半主机抑制垫片在位且 `BKPT` 计数 0 | 把 GCC 垫片塞进 Keil；或删掉半主机抑制垫片（**延迟暴露**的 `BKPT` 停机，编译链接却全过） |
+| 首次 Keil 构建报缺的 HAL 模块，逐条补进两侧源集 | 用「GCC 构建通过」证明 HAL 清单完整（`--gc-sections` 已把引用方整段摘掉） |
+| `mdk_target.c` 里 `__ARM_use_no_argv` 是真定义（`int ... = 0;`）且无优化守卫 | 只写 `__asm(".global ...")` 声明；或把声明包进 `#if !defined(__OPTIMIZE__)`（Release 不报、Debug 必炸） |
 | 帧缓冲落在 DMA 可达域（H7 DCMI 仅可达 AXI SRAM） | 帧缓冲落 DTCM，DMA 静默失败 |
 | 擦写引擎放 AXI SRAM，校验失败在擦写前 abort | 擦写引擎放 DTCM；失败仍继续擦写 |
 | 分段镜像用 `fromelf --bincombined` 出单文件 | 多 load region 下用 `--bin`，只得到一堆分片 |

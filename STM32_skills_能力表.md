@@ -99,7 +99,7 @@
 | `pyocd-flm-inject-debug` | 芯片无 pyOCD 内建 target / pack target 在 DAP 上初始化失败：`pyocd_user.py` 钩子注入 memory map + FLM，打通烧录与 cortex-debug；含 TrustZone（RA8D1）实例 |
 | `mail-weekly-digest` | 指定周期的邮箱汇总周报，产出深色极简 HTML 并预览 |
 | `deterministic-clock-testing` | 把时间抽象成可注入 TimerLike+FakeTimer，让依赖延迟/节流/超时/重试的代码可确定性测试（无真实 sleep） |
-| `windows-shell-traps` | Windows 脚本与文件操作的静默失败：bat 块内裸括号与 `@echo on` trace、Python subprocess 真跑 .bat 与进程树回收、同名工具被系统版顶包、追加重定向截断、.gitignore 吞源文件、file-history 恢复 |
+| `windows-shell-traps` | Windows 脚本与文件操作的静默失败：bat 块内裸括号与 `@echo on` trace、Python subprocess 真跑 .bat 与进程树回收、同名工具被系统版顶包、追加重定向截断、.gitignore 吞源文件（含 `*.BAT` 大小写连坐）、.gitattributes 行尾与整文件 diff、file-history 恢复 |
 
 ## 维护约定
 

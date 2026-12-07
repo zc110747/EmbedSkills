@@ -76,6 +76,7 @@ git status --ignored --short | grep '^!!'
 | `Drivers/` `third_party/` | 厂商 SDK 源码目录 | 常见于"顺手抄来的"嵌入式模板 |
 | `*.a` `*.lib` `*.dll` | 必须随仓库分发的小体积静态库 | 预编译组件消失 |
 | `Debug/` `Release/` | 同名源码/脚本目录 | 同上，模板残留 |
+| `*.BAT`（大写） | **`build_oneclick.bat` 等一键构建脚本** | 最阴的一例：作者以为"大写只匹配大写"，但 Windows 上 ignore 匹配**不区分大小写** ⇒ 新写的脚本从来没进过索引，而本机文件在磁盘上、双击照样能跑。查法 `git ls-files <proj>/*.bat` 为空。修法加 `!build_oneclick.bat` 例外并把文件补进索引 |
 
 > 从别处复制的 `.gitignore` 模板是这类事故的高发源。
 > **新建目录/新增文件类型前先探针**：`git check-ignore -v <新路径>/probe.txt`。

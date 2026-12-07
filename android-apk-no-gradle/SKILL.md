@@ -69,6 +69,7 @@ java -jar $SDK/build-tools/<ver>/lib/apksigner.jar verify --print-certs publishe
 | `INSTALL_FAILED_ABORTED: User rejected permissions` | 手机**息屏**时确认弹窗点不了，被系统自动拒绝；`KEYCODE_WAKEUP` 后重试，或连续重试 |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | 签名变了；卸载重装（先确认数据要不要留） |
 | `adb shell ls /sdcard/...` 报本地路径错误 | Git Bash 把 `/sdcard/...` 当成本机路径 ⇒ `MSYS_NO_PATHCONV=1` |
+| `adb push` 到 `/sdcard` 成功、应用却读不到（`EACCES` / 空目录） | Android 10+ 的分区存储 + SELinux：`/sdcard` 是 FUSE 视图，shell 身份与 app 身份的 SELinux 域不同。**别把资源推 sdcard 让应用读**；要外置数据就用 `run-as <pkg>` 写 `files/`，或把资源打进 APK 的 `assets/`（`WebView` 走 `file:///android_asset/`） |
 | `adb logcat` 抓不到应用日志 | 部分机型过滤掉；应用自己把日志写进 `files/` 再 `adb shell cat` |
 | 桌面图标带白框 | 见上表「图标白边」 |
 | 启动即闪退、logcat 有 `NullPointerException` | 常见于在 `setContentView` 之前取 `getWindow().getInsetsController()` |
